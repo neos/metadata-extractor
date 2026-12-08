@@ -26,6 +26,7 @@ use Neos\MetaData\Domain\Dto\MetaDataPropertyNames;
 use Neos\MetaData\Extractor\Domain\Dto\ExtractedMetaData;
 use Neos\MetaData\MetaDataManager;
 use Neos\MetaData\MetaDataManagerFactory;
+use Neos\MetaData\Service\AssetUpdateEmitter;
 use Neos\MetaData\Storage\MetaDataStorage;
 use Neos\Utility\Files;
 
@@ -230,6 +231,8 @@ abstract class AbstractExtractorTestCase extends FunctionalTestCase
             $storage,
             $dimensionSpacePointProvider,
             $configurationProvider,
+            // The emitter would fire the real `assetUpdated` signal for every persisted value
+            $this->createMock(AssetUpdateEmitter::class),
         );
         $this->objectManager->setInstance(MetaDataManagerFactory::class, $factory);
 

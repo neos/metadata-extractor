@@ -11,6 +11,8 @@ namespace Neos\MetaData\Extractor\Tests\Functional\Domain\Extractor;
  * source code.
  */
 
+use Neos\Flow\SignalSlot\Dispatcher;
+use Neos\Media\Domain\Service\AssetService;
 use Neos\MetaData\Domain\Dto\MetaDataPropertyName;
 use Neos\MetaData\Extractor\Domain\ExtractionManager;
 use Neos\MetaData\Extractor\Tests\Functional\AbstractExtractorTestCase;
@@ -40,6 +42,31 @@ class ExtractionManagerTest extends AbstractExtractorTestCase
     public function instanceCreated(): void
     {
         $this->assertInstanceOf(ExtractionManager::class, $this->extractionManager);
+    }
+
+    /**
+     * Extraction reads the file of the asset, so it must react to created assets and replaced resources,
+     * but not to `assetUpdated` - that is also emitted when only metadata or other asset fields change.
+     *
+     * @test
+     */
+    public function extractionIsConnectedToFileChangesOnly(): void
+    {
+        /** @var Dispatcher $dispatcher */
+        $dispatcher = $this->objectManager->get(Dispatcher::class);
+
+        self::assertContains(
+            ExtractionManager::class,
+            array_column($dispatcher->getSlots(AssetService::class, 'assetCreated'), 'class'),
+        );
+        self::assertContains(
+            ExtractionManager::class,
+            array_column($dispatcher->getSlots(AssetService::class, 'assetResourceReplaced'), 'class'),
+        );
+        self::assertNotContains(
+            ExtractionManager::class,
+            array_column($dispatcher->getSlots(AssetService::class, 'assetUpdated'), 'class'),
+        );
     }
 
     /**

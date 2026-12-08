@@ -49,7 +49,9 @@ class Package extends BasePackage
 
     protected static function connectMetaDataExtraction(SignalSlotDispatcher $dispatcher): void
     {
+        // Extraction reads the file of the asset, so it is bound to the file changing - not to
+        // `assetUpdated`, which is also emitted when only metadata or other asset fields change.
         $dispatcher->connect(AssetService::class, 'assetCreated', ExtractionManager::class, 'extractMetaData');
-        $dispatcher->connect(AssetService::class, 'assetUpdated', ExtractionManager::class, 'extractMetaData');
+        $dispatcher->connect(AssetService::class, 'assetResourceReplaced', ExtractionManager::class, 'extractMetaData');
     }
 }
