@@ -16,7 +16,7 @@ final class DateConverter
     /**
      * Combines the EXIF GPSTimeStamp and GPSDateStamp into a DateTime object
      *
-     * @param string[] $gpsTimeStamp
+     * @param list<float|int|string> $gpsTimeStamp
      */
     public static function convertGpsDateAndTime(string $gpsDateStamp, array $gpsTimeStamp) : \DateTime
     {

@@ -1247,7 +1247,7 @@ class Iim
      * The raw IPTC data as returned by {@see \iptcparse()}, keyed by property tag with the values
      * as an array (even for single-valued properties).
      *
-     * @var array<string, list<string>>
+     * @var array<string, array<int, string>>
      */
     protected array $properties;
 
@@ -1261,7 +1261,7 @@ class Iim
             \array_walk_recursive(
                 $properties,
                 static function (&$element) {
-                    if (\is_string($element) && \mb_detect_encoding($element, 'UTF-8', true) === false) {
+                    if (\mb_detect_encoding($element, 'UTF-8', true) === false) {
                         $element = \mb_convert_encoding($element, 'UTF-8', 'ISO-8859-1');
                     }
                 }
@@ -1296,7 +1296,7 @@ class Iim
     }
 
     /**
-     * @return string|list<string>
+     * @return string|array<int, string>
      */
     public function getProperty(string $property): string|array
     {

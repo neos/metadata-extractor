@@ -15,7 +15,7 @@ namespace Neos\MetaData\Extractor\Domain;
  */
 
 use Neos\Flow\Annotations as Flow;
-use Neos\Flow\ObjectManagement\ObjectManager;
+use Neos\Flow\ObjectManagement\ObjectManagerInterface;
 use Neos\Flow\Reflection\Exception\ClassLoadingForReflectionFailedException;
 use Neos\Flow\Reflection\Exception\InvalidClassException;
 use Neos\Flow\Reflection\ReflectionService;
@@ -34,7 +34,7 @@ use Psr\Log\LoggerInterface;
 class ExtractionManager
 {
     #[Flow\Inject]
-    protected ObjectManager $objectManager;
+    protected ObjectManagerInterface $objectManager;
 
     #[Flow\Inject]
     protected ReflectionService $reflectionService;
@@ -51,25 +51,27 @@ class ExtractionManager
     }
 
     /**
-     * @return string[] Class names
+     * @return list<string> Class names
      * @throws \ReflectionException
      * @throws ClassLoadingForReflectionFailedException
      * @throws InvalidClassException
      */
     protected function findSuitableExtractorAdaptersForResource(FlowResource $flowResource): array
     {
+        // The return type of the reflection service is untyped in Flow 8.x
+        /** @var list<class-string<ExtractorInterface>> $extractorAdapterClasses */
         /** @noinspection PhpUnhandledExceptionInspection */
-        $extractorAdapters = $this->reflectionService->getAllImplementationClassNamesForInterface(
+        $extractorAdapterClasses = $this->reflectionService->getAllImplementationClassNamesForInterface(
             ExtractorInterface::class
         );
 
-        return \array_filter(
-            $extractorAdapters,
-            static function ($extractorAdapterClass) use ($flowResource) {
-                /** @var ExtractorInterface $extractorAdapterClass */
-                return $extractorAdapterClass::isSuitableFor($flowResource);
+        $suitableExtractorAdapterClasses = [];
+        foreach ($extractorAdapterClasses as $extractorAdapterClass) {
+            if ($extractorAdapterClass::isSuitableFor($flowResource)) {
+                $suitableExtractorAdapterClasses[] = $extractorAdapterClass;
             }
-        );
+        }
+        return $suitableExtractorAdapterClasses;
     }
 
     /**
@@ -93,9 +95,11 @@ class ExtractionManager
 
         $suitableAdapterClasses = $this->findSuitableExtractorAdaptersForResource($flowResource);
         foreach ($suitableAdapterClasses as $suitableAdapterClass) {
-            /** @var ExtractorInterface $suitableAdapter */
             /** @noinspection PhpUnhandledExceptionInspection */
             $suitableAdapter = $this->objectManager->get($suitableAdapterClass);
+            if (!$suitableAdapter instanceof ExtractorInterface) {
+                continue;
+            }
             try {
                 $adapterData = $suitableAdapter->extractMetaData($flowResource);
                 foreach ($adapterData as $propertyName => $propertyValue) {

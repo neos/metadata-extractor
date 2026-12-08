@@ -39,7 +39,7 @@ class DateConverterTest extends UnitTestCase
      * @dataProvider gpsTimeStampDataProvider
      *
      * @param string $dateStamp
-     * @param string[] $timeStamp
+     * @param list<string> $timeStamp
      * @param \DateTime $expected
      * @return void
      */

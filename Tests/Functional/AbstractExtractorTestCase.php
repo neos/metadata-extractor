@@ -108,10 +108,14 @@ abstract class AbstractExtractorTestCase extends FunctionalTestCase
              * @var array<string, array<string, array<string, array<string, string|int|bool>>>>
              */
             private array $storageState;
+            /**
+             * @var \Closure(MetaDataDimensionSpacePoint|MetaDataGlobalScope): string
+             */
             private \Closure $dimensionHashOf;
 
             /**
              * @param array<string, array<string, array<string, array<string, string|int|bool>>>> $storageState
+             * @param \Closure(MetaDataDimensionSpacePoint|MetaDataGlobalScope): string $dimensionHashOf
              */
             public function __construct(array &$storageState, \Closure $dimensionHashOf)
             {

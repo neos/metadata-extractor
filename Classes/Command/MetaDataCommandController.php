@@ -40,19 +40,30 @@ class MetaDataCommandController extends CommandController
         }
 
         $this->output->progressStart($assetCount);
-        /** @phpstan-ignore-next-line */
-        foreach ($this->assetRepository->iterate($iterator) as $asset) {
-            /** @var Asset $asset */
+        $extractedCount = 0;
+        foreach ($iterator as $item) {
+            $asset = self::normalizeIteratorItem($item);
+            if (!$asset instanceof Asset) {
+                continue;
+            }
             $this->extractionManager->extractMetaData($asset);
 
             $this->output->progressAdvance(1);
 
-            if ($iterator->key() % 100 === 0) {
+            if (++$extractedCount % 100 === 0) {
                 $this->persistenceManager->persistAll();
             }
         }
 
         $this->persistenceManager->persistAll();
         $this->outputLine("\nFinished extraction.");
+    }
+
+    /**
+     * Media 8 yields an array per row, Media 9 yields the asset itself.
+     */
+    private static function normalizeIteratorItem(mixed $item): mixed
+    {
+        return \is_array($item) ? \current($item) : $item;
     }
 }

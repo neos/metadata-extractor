@@ -490,7 +490,7 @@ class Exif
                     $unpackedValues = \unpack('C*', $value);
                     if ($unpackedValues !== false) {
                         foreach ($unpackedValues as $singleValue) {
-                            if (isset($componentsConfigurationInterpretations[$singleValue])) {
+                            if (\is_int($singleValue) && isset($componentsConfigurationInterpretations[$singleValue])) {
                                 $interpretedValue .= $componentsConfigurationInterpretations[$singleValue];
                             }
                         }
@@ -543,6 +543,11 @@ class Exif
                 return $interpretedValue;
         }
 
-        return static::$valueInterpretationMap[$property][$value] ?? $value;
+        if ((\is_int($value) || \is_string($value))
+            && isset(static::$valueInterpretationMap[$property][$value])) {
+            return static::$valueInterpretationMap[$property][$value];
+        }
+
+        return $value;
     }
 }

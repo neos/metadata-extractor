@@ -93,7 +93,7 @@ class IptcIimExtractor extends AbstractExtractor
     public function extractMetaData(FlowResource $resource): ExtractedMetaData
     {
         try {
-            \getimagesize($resource->createTemporaryLocalCopy(), $fileInfo);
+            $iptcBlock = self::extractIptcBlock($resource->createTemporaryLocalCopy());
         } catch (FlowResourceException $exception) {
             throw new ExtractorException(
                 'Could not extract IPTC data from ' . $resource->getFilename(),
@@ -101,13 +101,13 @@ class IptcIimExtractor extends AbstractExtractor
                 $exception
             );
         }
-        if (!isset($fileInfo['APP13'])) {
+        if ($iptcBlock === null) {
             throw new ExtractorException(
                 'Could not find "APP13" section in file info of ' . $resource->getFilename(),
                 1484059903
             );
         }
-        $iimData = \iptcparse($fileInfo['APP13']);
+        $iimData = \iptcparse($iptcBlock);
         if ($iimData === false) {
             throw new ExtractorException('Could not parse IPTC data of ' . $resource->getFilename(), 1484059912);
         }
@@ -176,5 +176,19 @@ class IptcIimExtractor extends AbstractExtractor
         }
 
         return $metaData;
+    }
+
+    /**
+     * `getimagesize()` only fills the APP13 block via the by-reference argument, and only for images
+     * that contain IPTC data; its type declaration does not reflect either.
+     */
+    private static function extractIptcBlock(string $filename): ?string
+    {
+        $imageInfo = [];
+        \getimagesize($filename, $imageInfo);
+        if (!\is_array($imageInfo) || !isset($imageInfo['APP13']) || !\is_string($imageInfo['APP13'])) {
+            return null;
+        }
+        return $imageInfo['APP13'];
     }
 }
