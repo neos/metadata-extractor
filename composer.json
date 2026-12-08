@@ -18,10 +18,9 @@
         "php": "^8.4",
         "ext-exif": "*",
         "ext-mbstring": "*",
-        "neos/flow": "^8.3",
-        "neos/media": "^8.3",
+        "neos/media": "^8.3 || ^8.4 || ^9.0",
         "neos/metadata": "^3.0",
-        "neos/utility-mediatypes": "^8.3"
+        "neos/utility-mediatypes": "^8.3 || ^9.0"
     },
     "autoload": {
         "psr-4": {
