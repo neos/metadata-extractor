@@ -2,15 +2,12 @@ name: Tests
 
 on:
   push:
-    branches: [ master ]
+    branches: [ main, '[0-9]+.[0-9]' ]
   pull_request:
-    branches: [ master ]
+    branches: [ main, '[0-9]+.[0-9]' ]
 
 env:
   FLOW_FOLDER: ../flow-base-distribution
-  # The neos/metadata 3.x API this package targets is not released yet, so both jobs pull the
-  # `feature/extensible-metadata-properties` branch and alias it to the version the package requires.
-  NEOS_METADATA_PACKAGE_BRANCH: 'dev-feature/extensible-metadata-properties'
   PACKAGE_FOLDER: metadata-extractor
 
 jobs:
@@ -38,7 +35,7 @@ jobs:
           key: dependencies-composer-${{ hashFiles('composer.json') }}
 
       - name: Install dependencies
-        run: composer require --no-interaction --no-progress "neos/metadata:${NEOS_METADATA_PACKAGE_BRANCH} as 3.0.0"
+        run: composer require --no-interaction --no-progress "neos/metadata:dev-main"
 
       - name: PHPStan
         run: php vendor/bin/phpstan analyse -c phpstan.ci.neon --no-progress --memory-limit=1G
@@ -53,7 +50,7 @@ jobs:
       fail-fast: false
       matrix:
         php-versions: ['8.4']
-        flow-versions: ['8.4']
+        flow-versions: [ '8.3', '8.4', '9.0' ]
 
     steps:
       - uses: actions/checkout@v5
@@ -86,7 +83,7 @@ jobs:
           composer config repositories.package '{ "type": "path", "url": "../${{ env.PACKAGE_FOLDER }}", "options": { "symlink": false } }'
           composer require --no-update --no-interaction neos/metadata-extractor:"dev-build as dev-${PACKAGE_TARGET_VERSION}"
           # required for the resolution of the not yet released neos/metadata 3.x
-          composer require --no-update --no-interaction neos/metadata:"${NEOS_METADATA_PACKAGE_BRANCH} as 3.0.0"
+          composer require --no-update --no-interaction neos/metadata:"dev-main as 3.0.0"
 
       - name: Composer Install
         run: |
@@ -108,7 +105,7 @@ jobs:
       fail-fast: false
       matrix:
         php-versions: ['8.4']
-        flow-versions: ['8.4']
+        flow-versions: ['8.3', '8.4', '9.0']
 
     steps:
       - uses: actions/checkout@v5
@@ -141,7 +138,7 @@ jobs:
           composer config repositories.package '{ "type": "path", "url": "../${{ env.PACKAGE_FOLDER }}", "options": { "symlink": false } }'
           composer require --no-update --no-interaction neos/metadata-extractor:"dev-build as dev-${PACKAGE_TARGET_VERSION}"
           # required for the resolution of the not yet released neos/metadata 3.x
-          composer require --no-update --no-interaction neos/metadata:"${NEOS_METADATA_PACKAGE_BRANCH} as 3.0.0"
+          composer require --no-update --no-interaction neos/metadata:"dev-main as 3.0.0"
 
       - name: Composer Install
         run: |
