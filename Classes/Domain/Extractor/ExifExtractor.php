@@ -1,4 +1,6 @@
 <?php
+
+declare(strict_types=1);
 namespace Neos\MetaData\Extractor\Domain\Extractor;
 
 /*
@@ -14,33 +16,32 @@ namespace Neos\MetaData\Extractor\Domain\Extractor;
 use Neos\Flow\Annotations as Flow;
 use Neos\Flow\ResourceManagement\Exception as FlowResourceException;
 use Neos\Flow\ResourceManagement\PersistentResource as FlowResource;
-use Neos\MetaData\Domain\Collection\MetaDataCollection;
-use Neos\MetaData\Domain\Dto;
 use Neos\MetaData\Extractor\Converter\CoordinatesConverter;
 use Neos\MetaData\Extractor\Converter\DateConverter;
 use Neos\MetaData\Extractor\Converter\NumberConverter;
+use Neos\MetaData\Extractor\Domain\Dto\ExtractedMetaData;
 use Neos\MetaData\Extractor\Exception\ExtractorException;
 use Neos\MetaData\Extractor\Specifications\Exif;
 
 /**
- * @Flow\Scope("singleton")
  * @see http://www.cipa.jp/std/documents/e/DC-008-Translation-2016-E.pdf Official standard
  */
+#[Flow\Scope('singleton')]
 class ExifExtractor extends AbstractExtractor
 {
     /**
      * @var string[]
      */
-    protected static $compatibleMediaTypes = [
+    protected static array $compatibleMediaTypes = [
         'image/jpeg',
         'image/tiff',
         'video/jpeg',
     ];
 
     /**
-     * @var string[]
+     * @var array<string, string>
      */
-    protected static $deprecatedOrUnmappedProperties = [
+    protected static array $deprecatedOrUnmappedProperties = [
         'GPSVersion' => 'GPSVersionID',
         'ISOSpeedRatings' => 'PhotographicSensitivity',
         'UndefinedTag:0x8830' => 'SensitivityType',
@@ -66,7 +67,7 @@ class ExifExtractor extends AbstractExtractor
     /**
      * @var string[]
      */
-    protected static $rationalProperties = [
+    protected static array $rationalProperties = [
         'Acceleration',
         'ApertureValue',
         'BrightnessValue',
@@ -105,7 +106,7 @@ class ExifExtractor extends AbstractExtractor
     /**
      * @var string[]
      */
-    protected static $rationalArrayProperties = [
+    protected static array $rationalArrayProperties = [
         'GPSDestLatitude',
         'GPSDestLongitude',
         'GPSLatitude',
@@ -121,7 +122,7 @@ class ExifExtractor extends AbstractExtractor
     /**
      * @var string[]
      */
-    protected static $gpsProperties = [
+    protected static array $gpsProperties = [
         'GPSDestLatitude',
         'GPSDestLongitude',
         'GPSLatitude',
@@ -129,18 +130,18 @@ class ExifExtractor extends AbstractExtractor
     ];
 
     /**
-     * @var string[]
+     * @var array<string, string>
      */
-    protected static $subSecondProperties = [
+    protected static array $subSecondProperties = [
         'SubSecTime' => 'DateTime',
         'SubSecTimeDigitized' => 'DateTimeDigitized',
         'SubSecTimeOriginal' => 'DateTimeOriginal',
     ];
 
     /**
-     * @var string[]
+     * @var array<string, string>
      */
-    protected static $timeOffsetProperties = [
+    protected static array $timeOffsetProperties = [
         'OffsetTime' => 'DateTime',
         'OffsetTimeDigitized' => 'DateTimeDigitized',
         'OffsetTimeOriginal' => 'DateTimeOriginal',
@@ -149,7 +150,7 @@ class ExifExtractor extends AbstractExtractor
     /**
      * @inheritdoc
      */
-    public function extractMetaData(FlowResource $resource, MetaDataCollection $metaDataCollection)
+    public function extractMetaData(FlowResource $resource): ExtractedMetaData
     {
         try {
             $exifData = @\exif_read_data($resource->createTemporaryLocalCopy(), 'EXIF');
@@ -172,55 +173,64 @@ class ExifExtractor extends AbstractExtractor
         }
 
         foreach (static::$rationalProperties as $rationalProperty) {
-            if (isset($exifData[$rationalProperty])) {
-                $exifData[$rationalProperty] = NumberConverter::convertRationalToFloat($exifData[$rationalProperty]);
+            $rationalValue = $exifData[$rationalProperty] ?? null;
+            if (self::isRationalValue($rationalValue)) {
+                $exifData[$rationalProperty] = NumberConverter::convertRationalToFloat($rationalValue);
             }
         }
 
         foreach (static::$rationalArrayProperties as $rationalArrayProperty) {
-            if (isset($exifData[$rationalArrayProperty])) {
+            $rationalArrayValue = $exifData[$rationalArrayProperty] ?? null;
+            if (\is_array($rationalArrayValue)) {
                 // Although defined as an array, some implementations only use one rational
-                if (\is_array($exifData[$rationalArrayProperty])) {
-                    foreach ($exifData[$rationalArrayProperty] as $key => $value) {
-                        $exifData[$rationalArrayProperty][$key] = NumberConverter::convertRationalToFloat($value);
+                foreach ($rationalArrayValue as $key => $value) {
+                    if (self::isRationalValue($value)) {
+                        $rationalArrayValue[$key] = NumberConverter::convertRationalToFloat($value);
                     }
-                } else {
-                    $exifData[$rationalArrayProperty] = NumberConverter::convertRationalToFloat(
-                        $exifData[$rationalArrayProperty]
-                    );
                 }
+                $exifData[$rationalArrayProperty] = $rationalArrayValue;
+            } elseif (self::isRationalValue($rationalArrayValue)) {
+                $exifData[$rationalArrayProperty] = NumberConverter::convertRationalToFloat($rationalArrayValue);
             }
         }
 
         if (isset($exifData['PhotographicSensitivity']) && \is_array($exifData['PhotographicSensitivity'])) {
-            $exifData['PhotographicSensitivity'] = (int)\current($exifData['PhotographicSensitivity']);
+            $photographicSensitivity = \current($exifData['PhotographicSensitivity']);
+            if (self::isRationalValue($photographicSensitivity)) {
+                $exifData['PhotographicSensitivity'] = (int)$photographicSensitivity;
+            }
         }
 
-        if (isset($exifData['GPSVersionID'])) {
+        if (isset($exifData['GPSVersionID']) && \is_string($exifData['GPSVersionID'])) {
             $exifData['GPSVersionID'] = NumberConverter::convertBinaryToVersion($exifData['GPSVersionID']);
         }
 
         if (isset($exifData['GPSAltitudeRef'], $exifData['GPSAltitude'])) {
-            if ($exifData['GPSAltitudeRef'] === 1) {
-                $exifData['GPSAltitude'] = -$exifData['GPSAltitude'];
+            $gpsAltitude = $exifData['GPSAltitude'];
+            if ($exifData['GPSAltitudeRef'] === 1 && (\is_int($gpsAltitude) || \is_float($gpsAltitude))) {
+                $exifData['GPSAltitude'] = -$gpsAltitude;
             }
             unset($exifData['GPSAltitudeRef']);
         }
 
         foreach (static::$gpsProperties as $gpsProperty) {
-            if (isset($exifData[$gpsProperty])) {
+            $dmsCoordinates = self::toFloatList($exifData[$gpsProperty] ?? null);
+            $cardinalDirectionReference = $exifData[$gpsProperty . 'Ref'] ?? null;
+            if ($dmsCoordinates !== null) {
                 $exifData[$gpsProperty] = CoordinatesConverter::convertDmsToDd(
-                    $exifData[$gpsProperty],
-                    $exifData[$gpsProperty . 'Ref'] ?? null
+                    $dmsCoordinates,
+                    \is_string($cardinalDirectionReference) ? $cardinalDirectionReference : ''
                 );
-                unset($exifData[$gpsProperty . 'Ref']);
             }
+            unset($exifData[$gpsProperty . 'Ref']);
         }
 
-        if (isset($exifData['GPSTimeStamp'], $exifData['GPSDateStamp'])) {
+        $gpsDateStamp = $exifData['GPSDateStamp'] ?? null;
+        $gpsTimeStamp = self::toFloatList($exifData['GPSTimeStamp'] ?? null);
+        if (\is_string($gpsDateStamp) && $gpsTimeStamp !== null && \count($gpsTimeStamp) >= 3) {
             $exifData['GPSDateTimeStamp'] = DateConverter::convertGpsDateAndTime(
-                $exifData['GPSDateStamp'],
-                $exifData['GPSTimeStamp']
+                $gpsDateStamp,
+                $gpsTimeStamp
             );
             unset($exifData['GPSTimeStamp'], $exifData['GPSDateStamp']);
         }
@@ -230,20 +240,25 @@ class ExifExtractor extends AbstractExtractor
         }
 
         foreach (static::$subSecondProperties as $subSecondProperty => $dateTimeProperty) {
-            if (isset($exifData[$subSecondProperty], $exifData[$dateTimeProperty])) {
+            $dateTime = $exifData[$dateTimeProperty] ?? null;
+            $subSecondValue = $exifData[$subSecondProperty] ?? null;
+            if ($dateTime instanceof \DateTimeInterface
+                && (\is_string($subSecondValue) || \is_int($subSecondValue))) {
                 $exifData[$dateTimeProperty] = \DateTime::createFromFormat(
                     'Y-m-d H:i:s.u',
-                    $exifData[$dateTimeProperty]->format('Y-m-d H:i:s.') . $exifData[$subSecondProperty]
+                    $dateTime->format('Y-m-d H:i:s.') . $subSecondValue
                 );
                 unset($exifData[$subSecondProperty]);
             }
         }
 
         foreach (static::$timeOffsetProperties as $timeOffsetProperty => $dateTimeProperty) {
-            if (isset($exifData[$timeOffsetProperty], $exifData[$dateTimeProperty])) {
+            $dateTime = $exifData[$dateTimeProperty] ?? null;
+            $timeOffsetValue = $exifData[$timeOffsetProperty] ?? null;
+            if ($dateTime instanceof \DateTimeInterface && \is_string($timeOffsetValue)) {
                 $exifData[$dateTimeProperty] = \DateTime::createFromFormat(
                     'Y-m-d H:i:s.uP',
-                    $exifData[$dateTimeProperty]->format('Y-m-d H:i:s.u') . $exifData[$timeOffsetProperty]
+                    $dateTime->format('Y-m-d H:i:s.u') . $timeOffsetValue
                 );
                 unset($exifData[$timeOffsetProperty]);
             }
@@ -251,9 +266,10 @@ class ExifExtractor extends AbstractExtractor
 
         // wrongly encoded UserComment breaks saving of the whole data set,
         // so check for correct encoding and remove if necessary
-        if (isset($exifData['UserComment'])) {
-            $characterCode = \substr($exifData['UserComment'], 0, 8);
-            $value = \substr($exifData['UserComment'], 8);
+        if (isset($exifData['UserComment']) && \is_string($exifData['UserComment'])) {
+            $userComment = $exifData['UserComment'];
+            $characterCode = \substr($userComment, 0, 8);
+            $value = \substr($userComment, 8);
             switch ($characterCode) {
                 case \chr(0x41) . \chr(0x53) . \chr(0x43) . \chr(0x49) . \chr(0x49)
                     . \chr(0x0) . \chr(0x0) . \chr(0x0): // ASCII
@@ -272,7 +288,7 @@ class ExifExtractor extends AbstractExtractor
                 default:
                     // try it with ASCII anyway
                     $encoding = 'ASCII';
-                    $value = $exifData['UserComment'];
+                    $value = $userComment;
             }
             if (\mb_check_encoding($value, $encoding)) {
                 $exifData['UserComment'] = $value;
@@ -281,6 +297,44 @@ class ExifExtractor extends AbstractExtractor
             }
         }
 
-        $metaDataCollection->set('exif', new Dto\Exif($exifData));
+        $metaData = new ExtractedMetaData();
+        foreach ($exifData as $property => $value) {
+            if ($value === null || $value === '' || $value === []) {
+                continue;
+            }
+            $metaData->set('exif.' . $property, self::convertValueForMetadata($value));
+        }
+
+        return $metaData;
+    }
+
+    /**
+     * EXIF values are untyped, but the converters only work on scalars.
+     *
+     * @phpstan-assert-if-true float|int|string $value
+     */
+    private static function isRationalValue(mixed $value): bool
+    {
+        return \is_string($value) || \is_int($value) || \is_float($value);
+    }
+
+    /**
+     * EXIF rational arrays are untyped; the coordinate converter needs a list of numbers.
+     *
+     * @return list<float>|null
+     */
+    private static function toFloatList(mixed $value): ?array
+    {
+        if (!\is_array($value)) {
+            return null;
+        }
+        $floatValues = [];
+        foreach ($value as $singleValue) {
+            if (!\is_int($singleValue) && !\is_float($singleValue)) {
+                return null;
+            }
+            $floatValues[] = (float)$singleValue;
+        }
+        return $floatValues;
     }
 }
