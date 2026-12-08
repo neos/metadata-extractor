@@ -2,9 +2,9 @@ name: Tests
 
 on:
   push:
-    branches: [ main, '[0-9]+.[0-9]' ]
+    branches: [ main, '[0-9]+.[0-9]', '[0-9]+.x' ]
   pull_request:
-    branches: [ main, '[0-9]+.[0-9]' ]
+    branches: [ main, '[0-9]+.[0-9]', '[0-9]+.x' ]
 
 env:
   FLOW_FOLDER: ../flow-base-distribution
@@ -35,7 +35,7 @@ jobs:
           key: dependencies-composer-${{ hashFiles('composer.json') }}
 
       - name: Install dependencies
-        run: composer require --no-interaction --no-progress "neos/metadata:dev-main"
+        run: composer require --no-interaction --no-progress "neos/metadata:^3.0"
 
       - name: PHPStan
         run: php vendor/bin/phpstan analyse -c phpstan.ci.neon --no-progress --memory-limit=1G
@@ -82,8 +82,12 @@ jobs:
           git -C ../${{ env.PACKAGE_FOLDER }} checkout -b build
           composer config repositories.package '{ "type": "path", "url": "../${{ env.PACKAGE_FOLDER }}", "options": { "symlink": false } }'
           composer require --no-update --no-interaction neos/metadata-extractor:"dev-build as dev-${PACKAGE_TARGET_VERSION}"
-          # required for the resolution of the not yet released neos/metadata 3.x
-          composer require --no-update --no-interaction neos/metadata:"dev-main as 3.0.0"
+          # The Neos 9 line of neos/metadata is not released yet; alias it to the required version
+          if [ "${{ matrix.flow-versions }}" = "9.0" ]; then
+            composer require --no-update --no-interaction neos/metadata:"dev-main as 4.0.0"
+          else
+            composer require --no-update --no-interaction neos/metadata:"^3.0"
+          fi
 
       - name: Composer Install
         run: |
@@ -137,8 +141,12 @@ jobs:
           git -C ../${{ env.PACKAGE_FOLDER }} checkout -b build
           composer config repositories.package '{ "type": "path", "url": "../${{ env.PACKAGE_FOLDER }}", "options": { "symlink": false } }'
           composer require --no-update --no-interaction neos/metadata-extractor:"dev-build as dev-${PACKAGE_TARGET_VERSION}"
-          # required for the resolution of the not yet released neos/metadata 3.x
-          composer require --no-update --no-interaction neos/metadata:"dev-main as 3.0.0"
+          # The Neos 9 line of neos/metadata is not released yet; alias it to the required version
+          if [ "${{ matrix.flow-versions }}" = "9.0" ]; then
+            composer require --no-update --no-interaction neos/metadata:"dev-main as 4.0.0"
+          else
+            composer require --no-update --no-interaction neos/metadata:"^3.0"
+          fi
 
       - name: Composer Install
         run: |
